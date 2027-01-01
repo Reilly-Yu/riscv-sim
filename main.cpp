@@ -6,21 +6,19 @@ using namespace std;
 int main() {
 
     vector<uint32_t> program = {
-    0x006283b3,   // add  x7,  x5, x6
-    0x40628433,   // sub  x8,  x5, x6
-    0x006294b3,   // sll  x9,  x5, x6
-    0x0062a533,   // slt  x10, x5, x6
-    0x0062b5b3,   // sltu x11, x5, x6
-    0x0062c633,   // xor  x12, x5, x6
-    0x0062d6b3,   // srl  x13, x5, x6
-    0x4062d733,   // sra  x14, x5, x6
-    0x0062e7b3,   // or   x15, x5, x6
-    0x0062f833    // and  x16, x5, x6  
+    0xff800293,   // addi  x5,  x0, -8
+    0x02a2f393,   // andi  x7,  x5, 42
+    0x02a2e413,   // ori   x8,  x5, 42
+    0x02a2c493,   // xori  x9,  x5, 42
+    0x00a29513,   // slli  x10, x5, 10
+    0x00a2d593,   // srli  x11, x5, 10
+    0x40a2d613,   // srai  x12, x5, 10
+    0x02a2a693,   // slti  x13, x5, 42
+    0x02a2b713,   // sltiu x14, x5, 42
+    0xfff2b793    // sltiu x15, x5, -1
     };
     uint32_t pc = 0;
     uint32_t reg[32] = {};
-    reg[5] = -8;
-    reg[6] = 42;
 
     while(pc < program.size() * 4) {
         uint32_t inst = program[pc/4];
@@ -87,8 +85,53 @@ int main() {
                 break;
             }
             break;
+        case (0x13):
+            switch (funct3)
+            {
+            case (0x0) : // addi rd rs1 imm
+                reg[rd] = reg[rs1] + imm;
+                break;
+            case (0x1) : // slli rd rs1 imm -> shift left logical
+                reg[rd] = reg[rs1] << (imm & 0x1f);
+                break;
+            case (0x2) : // slti rd rs1 imm -> set less than
+                if((int32_t)reg[rs1] < imm) reg[rd] = 1;
+                else reg[rd] = 0;
+                break;
+            case (0x3) : // sltiu rd rs1 imm -> set less than unsigned
+                if(reg[rs1] < (uint32_t)imm) reg[rd] = 1;
+                else reg[rd] = 0;
+                break;
+            case (0x4) : // xori rd rs1 imm
+                reg[rd] = reg[rs1] ^ imm;
+                break;
+            case (0x5) :
+                switch (funct7)
+                {
+                case (0x0) : // srli rd rs1 imm -> shift right logical
+                    reg[rd] = reg[rs1] >> (imm & 0x1f);
+                    break;
+                case (0x20) : // srai rd rs1 imm -> shift right arithmetic
+                    reg[rd] = (int32_t)reg[rs1] >> (imm & 0x1f);
+                    break;
+                default: cout << "ERROR 0x13 0x5\n";
+                    break;
+                }
+                break;
+            case (0x6) : // ori rd rs1 imm
+                reg[rd] = reg[rs1] | imm;
+                break;
+            case (0x7) : // andi rd rs1 imm
+                reg[rd] = reg[rs1] & imm;
+                break;
+            default: cout << "ERROR 0x13\n";
+                break;
+            }
+            break;
+
         default: cout << "ERROR\n";
             break;
+        
         }
         
 
