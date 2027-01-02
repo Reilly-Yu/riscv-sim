@@ -6,18 +6,15 @@ using namespace std;
 int main() {
 
     vector<uint32_t> program = {
-    0xff800293,   // addi x5, x0, -8
-    0x02a00313,   // addi x6, x0, 42
-    0x00629463,   // bne  x5, x6, +8
-    0x00100393,   // addi x7, x0, 1
-    0x0062c463,   // blt  x5, x6, +8
-    0x00100413,   // addi x8, x0, 1
-    0x0062d463,   // bge  x5, x6, +8
-    0x00100493,   // addi x9, x0, 1
-    0x0062e463,   // bltu x5, x6, +8
-    0x00100513,   // addi x10, x0, 1
-    0x0062f463,   // bgeu x5, x6, +8
-    0x00100593    // addi x11, x0, 1
+    0x123452b7,   //  0: lui   x5, 0x12345
+    0x67828293,   //  4: addi  x5, x5, 0x678
+    0x00001317,   //  8: auipc x6, 1
+    0x00c0006f,   // 12: jal   x0, +12       main으로
+    0x00a50533,   // 16: add   x10, x10, x10   함수: 2배
+    0x00008067,   // 20: jalr  x0, x1, 0       return
+    0x00700513,   // 24: addi  x10, x0, 7      main
+    0xff5ff0ef,   // 28: jal   x1, -12         함수 호출
+    0x00150593    // 32: addi  x11, x10, 1
     };
     uint32_t pc = 0;
     uint32_t reg[32] = {};
@@ -37,7 +34,11 @@ int main() {
                     | ((inst >> 25) & 0x3f) << 5 
                     | ((inst >> 7) & 0x01) << 11 
                     | ((inst >> 8) & 0xf) << 1;
-
+        uint32_t immU = inst & 0xfffff000;
+        int32_t immJ = ((int32_t)inst >> 31) << 20
+                    | ((inst >> 21) & 0x3ff) << 1
+                    | ((inst >> 20) & 0x1) << 11
+                    | ((inst >> 12) & 0xff) << 12;
         switch (opcode)
         {
         case (0x33):
@@ -161,6 +162,22 @@ int main() {
                 break;
             }
             break;
+        case (0x37): // lui rd immU load upper immediate
+            reg[rd] = immU;
+            break;
+        case (0x17): // AUIPC rd immU add upper immdiate to PC
+            reg[rd] = pc + immU;
+            break;
+        case (0x6f): //jal rd imm jump and link
+            next = pc + immJ;
+            reg[rd] = pc + 4;
+            break;
+        case (0x67): //jalr rd rs1 imm jump and link register
+            next = (reg[rs1] + imm) & ~1; // 명령어가 항상 짝수가 되게 조정
+            reg[rd] = pc + 4;
+            // rs1 과 rd가 같은 경우 순서가 꼬이지 않게 조정
+            break;
+
         default: cout << "ERROR\n";
             break;
         
@@ -171,5 +188,5 @@ int main() {
         pc = next;
         
     }
-    for (int i = 5; i <= 16; i++) cout << "x" << i << " = " << (int32_t)reg[i] << "\n";
+    for (int i = 1; i <= 16; i++) cout << "x" << i << " = " << (int32_t)reg[i] << "\n";
 }
